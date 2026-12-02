@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Builds
+dist/
+build/
+*.tsbuildinfo
+coverage/
+
+# Environment & secrets — NEVER commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Runtime data (database, workspaces, provider homes, logs)
+data/
+.data/
+logs/
+*.log
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
