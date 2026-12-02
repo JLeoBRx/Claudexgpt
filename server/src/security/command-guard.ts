@@ -71,6 +71,16 @@ const RESTRICTED_ALLOWLIST: RegExp[] = [
   /^(node|tsx|python\d?|pytest|go\s+(test|build|vet)|cargo\s+(test|build|check|clippy)|make(\s+(test|build|check|lint))?|deno\s+test)\b/,
 ];
 
+/** Prefixes permitted in read-only tasks (reviews/research): inspection and test runners only. */
+const READ_ONLY_ALLOWLIST: RegExp[] = [
+  /^(ls|cat|head|tail|wc|grep|rg|pwd|echo|printf|tree|diff|stat|file|which|true|false|sort|uniq|cut|tr|basename|dirname|realpath|sed -n)\b/,
+  /^find\b(?!.*-(delete|exec|fprint))/,
+  /^git\s+(status|diff|log|show|rev-parse|ls-files|blame|branch\s*$)\b/,
+  /^(npm|pnpm|yarn|bun)\s+(test|run\s+(test|lint|typecheck|check))\b/,
+  /^(npx|pnpm\s+exec)\s+(tsc\s+--noEmit|vitest\s+run|jest|eslint)\b/,
+  /^(pytest|python\d?\s+-m\s+pytest|go\s+(test|vet)|cargo\s+(test|check|clippy)|deno\s+test)\b/,
+];
+
 /** Splits a shell line into simple commands (handles ;, &&, ||, |, newlines, $(..) and backticks). */
 export function splitCommands(line: string): string[] {
   const inner: string[] = [];
@@ -85,7 +95,7 @@ export function splitCommands(line: string): string[] {
     .filter((p) => p.length > 0);
 }
 
-export function evaluateCommand(command: string, opts: { shell: ShellLevel; network: boolean }): CommandVerdict {
+export function evaluateCommand(command: string, opts: { shell: ShellLevel; network: boolean; readOnly?: boolean }): CommandVerdict {
   const normalized = command.replace(/\s+/g, ' ').trim();
   if (opts.shell === 'none') {
     return { decision: 'deny', category: 'shell_disabled', reason: 'this agent has no shell permission' };
@@ -115,6 +125,11 @@ export function evaluateCommand(command: string, opts: { shell: ShellLevel; netw
           : { decision: 'require_approval', category: 'network', reason: `${rule.reason} without network permission` };
       }
     }
+  }
+  if (opts.readOnly) {
+    const allOk = segments.every((seg) => READ_ONLY_ALLOWLIST.some((re) => re.test(seg)));
+    if (!allOk) return { decision: 'require_approval', category: 'not_allowlisted', reason: 'tarefa somente leitura: comando fora da lista de inspeção/testes' };
+    return { decision: 'allow', category: 'safe', reason: 'comando de inspeção/teste em tarefa somente leitura' };
   }
   if (opts.shell === 'restricted') {
     const allOk = segments.every((seg) => RESTRICTED_ALLOWLIST.some((re) => re.test(seg)));

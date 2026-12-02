@@ -11,8 +11,9 @@ import { AppError } from '../lib/util.js';
 import { registerAuth } from './auth.js';
 import { registerCoreRoutes } from './routes/core.js';
 import { registerExtendedRoutes } from './routes/extended.js';
+import type { Runtime } from '../runtime.js';
 
-export async function buildServer(app: App): Promise<FastifyInstance> {
+export async function buildServer(app: App, runtime: Runtime | null = null): Promise<FastifyInstance> {
   const server = Fastify({
     logger: false,
     bodyLimit: 2 * 1024 * 1024,
@@ -50,7 +51,7 @@ export async function buildServer(app: App): Promise<FastifyInstance> {
 
   registerAuth(server, app);
   registerCoreRoutes(server, app);
-  registerExtendedRoutes(server, app);
+  registerExtendedRoutes(server, app, runtime);
 
   // Real-time events for the admin panel.
   server.get('/ws', { websocket: true }, (socket) => {

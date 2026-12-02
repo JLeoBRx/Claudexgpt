@@ -80,10 +80,6 @@ export class SimulatedAdapter implements ProviderAdapter {
     const sessionId = outcome.sessionId ?? `sim-${providerId}-${req.taskId.slice(0, 8)}-${call}`;
     req.onEvent({ type: 'session', sessionId, model: 'simulated' });
 
-    if (outcome.hang) {
-      await new Promise<void>((resolve) => req.signal.addEventListener('abort', () => resolve(), { once: true }));
-      return this.failure(makeError('cancelled', 'simulated run aborted', 'internal'), sessionId);
-    }
     if (outcome.delayMs) {
       try {
         await sleep(outcome.delayMs, req.signal);
@@ -114,6 +110,11 @@ export class SimulatedAdapter implements ProviderAdapter {
       }
       const text = tool ? await tool.handler(tc.args) : `unknown tool ${tc.name}`;
       req.onEvent({ type: 'tool_result', tool: tc.name, ok: !!tool, summary: text.slice(0, 1500) });
+    }
+
+    if (outcome.hang) {
+      await new Promise<void>((resolve) => req.signal.addEventListener('abort', () => resolve(), { once: true }));
+      return this.failure(makeError('cancelled', 'simulated run aborted', 'internal'), sessionId);
     }
 
     if (outcome.claudeStream) {

@@ -11,10 +11,10 @@
 | 3 — Claude Code | ✅ Concluída | Contrato com stream real capturado + fiação do SDK com `query` injetada | Live pendente de credencial (P1) |
 | 4 — OpenAI | ✅ Concluída | Contrato (fetch injetado) + **real custo zero** (401 da API real) | Live com geração pendente de credencial (P1) |
 | 5 — Codex | ✅ Concluída | Contrato (JSONL real) + Codex SDK real com binário falso + **real custo zero** (binário oficial sem login) | Live com geração pendente de credencial (P1) |
-| 6 — Comunicação | ⏳ | — | — |
-| 7 — Memória | ⏳ | — | — |
-| 8 — Fallback | ⏳ | — | — |
-| 9 — Pesquisa | ⏳ | — | — |
+| 6 — Comunicação | ✅ Concluída | Cenários com motor/worker/PostgreSQL reais + provedor simulado | Ver seção Fases 6–9 |
+| 7 — Memória | ✅ Concluída | Cenários com motor/worker/PostgreSQL reais + provedor simulado | Ver seção Fases 6–9 |
+| 8 — Fallback | ✅ Concluída | Cenários com motor/worker/PostgreSQL reais + provedor simulado | Ver seção Fases 6–9 |
+| 9 — Pesquisa | ✅ Concluída | Cenários com motor/worker/PostgreSQL reais + provedor simulado | Ver seção Fases 6–9 |
 | 10 — Interface | ⏳ | — | — |
 | 11 — Segurança e testes | ⏳ | — | — |
 | 12 — Documentação e implantação | ⏳ | — | — |
@@ -55,6 +55,19 @@
 - **OpenAI** (`providers/openai`): Responses API, Structured Outputs estrito, *function tools* sob a política, `web_search` com **fontes verificadas** (`url_citation` + `action.sources`) separadas das fontes alegadas pelo modelo, cabeçalhos `x-ratelimit-*`, `maxRetries: 0`, health check gratuito (`GET /v1/models`).
 - **Codex** (`providers/codex`): Codex SDK oficial; `env` mínimo explícito; `CODEX_HOME` dedicado; `read-only` para revisão e `workspace-write` sem rede para implementação; `approval_policy="never"`; `shell_environment_policy.inherit=core`; **aborto antecipado** em erros fatais (auth/limite de uso/cota); health check `codex login status`.
 - **Simulado** (`providers/simulated`): roteiros determinísticos; falhas expressas nos formatos reais e processadas pelos parsers reais.
+
+## Fases 6–9 — o que foi feito
+
+- **Motor** (`orchestrator/engine.ts`): roteia, monta contexto, executa com streaming, persiste eventos (redigidos), checkpoints automáticos (progresso, fim de turno, interrupção, handoff, conclusão, desligamento, recuperação), registra artefatos por diff de manifesto, custos, e decide retry/fallback/pausa/falha.
+- **Comunicação** (`messaging/`, `orchestrator/actions.ts`): mensagens persistidas; `expects_reply` cria tarefa de resposta; remetente aguarda e é retomado com a resposta; delegações com dependências (`depends_on`); limites (mensagens por conversa, idas-e-voltas por par, profundidade, subtarefas, tarefas por raiz, iterações, orçamento, repetição).
+- **Memória** (`memory/`): snapshot do projeto (objetivos, arquitetura, tecnologias, decisões, problemas, próximas etapas) no contexto de todo agente; busca unificada (memória, pesquisas, mensagens).
+- **Fallback** (`orchestrator/fallback.ts`, `health.ts`, `coordinator.ts`): decisão pura por categoria; janelas de reset; circuit breaker; handoff com pacote de contexto; recuperação de leases expirados e desligamento gracioso; retorno do coordenador preferido com mensagem de handback.
+- **Pesquisa** (`research/`): cache com similaridade (igualdade normalizada, trigram, full-text), validade (TTL), confiabilidade estimada com justificativa, fontes verificadas × alegadas, deduplicação, quarentena de conteúdo com prompt injection, camada de busca independente de modelo (`SearchProvider`, Brave Search opcional).
+- **Segurança aplicada** (`security/policy-engine.ts`): ponto único de decisão para ferramentas do Claude, *function tools* do ChatGPT e ações do simulado; aprovações de uso único vinculadas à ação exata; SSRF bloqueado; ferramentas desconhecidas negadas.
+- **Ferramentas de coordenação** em execução: `search_memory`, `lookup_research`, `record_finding`, `get_task_context`, `list_shared_files` (+ `list_files`, `read_file`, `write_file` para o ChatGPT; `search_web` se houver provedor de busca).
+- **API**: conversas (e mensagens do usuário para agentes), memória, pesquisas, aprovações, monitor de provedores (erros, limites, uso), dashboard, arquivos do workspace, checkpoints, handoffs, preços.
+
+**Decisões:** ADR-0012. **Correções encontradas pelos testes:** limite de tentativas contava continuações; cadeia de fallback ignorada pelo roteador; retry voltava antes do cooldown; `node script` permitido em tarefa somente leitura.
 
 ## Pendências abertas
 

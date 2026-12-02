@@ -7,6 +7,7 @@ import { buildServer } from './api/server.js';
 import { hashPassword } from './security/password.js';
 import { createPool } from './db/pool.js';
 import { runMigrations } from './db/migrate.js';
+import { createRuntime } from './runtime.js';
 
 function loadDotEnv(): void {
   for (const candidate of [path.resolve(process.cwd(), '.env'), path.resolve(process.cwd(), '..', '.env')]) {
@@ -95,17 +96,24 @@ async function main(): Promise<void> {
     case 'api':
     case 'all': {
       await app.bus.startListening();
-      const server = await buildServer(app);
+      const runtime = await createRuntime(app);
+      const server = await buildServer(app, runtime);
       await server.listen({ host: config.env.AICC_HOST, port: config.env.AICC_PORT });
       app.logger.info({ host: config.env.AICC_HOST, port: config.env.AICC_PORT }, 'API listening');
       shutdownHooks.push(() => server.close());
-      if (cmd === 'all') await startWorker(app, shutdownHooks);
+      if (cmd === 'all') {
+        await runtime.worker.start();
+        shutdownHooks.push(() => runtime.worker.stop());
+      }
       return;
     }
-    case 'worker':
+    case 'worker': {
       await app.bus.startListening();
-      await startWorker(app, shutdownHooks);
+      const runtime = await createRuntime(app);
+      await runtime.worker.start();
+      shutdownHooks.push(() => runtime.worker.stop());
       return;
+    }
     default:
       console.error(USAGE);
       await app.close();
@@ -113,12 +121,6 @@ async function main(): Promise<void> {
   }
 }
 
-async function startWorker(app: App, hooks: Array<() => Promise<void>>): Promise<void> {
-  const { createRuntime } = await import('./runtime.js');
-  const runtime = await createRuntime(app);
-  await runtime.worker.start();
-  hooks.push(() => runtime.worker.stop());
-}
 
 main().catch((err: unknown) => {
   if (err instanceof ConfigError) {
