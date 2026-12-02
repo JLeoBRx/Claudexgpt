@@ -1,6 +1,11 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import type { App } from '../app.js';
 import type { Task } from '../repositories/index.js';
 import { errorMessage, sleep } from '../lib/util.js';
+
+export const WORKER_HEARTBEAT_FILE = path.join(os.tmpdir(), 'aicc-worker.heartbeat');
 
 export interface ExecutionContext {
   workerId: string;
@@ -150,6 +155,8 @@ export class Worker {
     while (this.running) {
       try {
         await this.executor.maintenance();
+        // Liveness signal for container health checks (the worker serves no HTTP).
+        await fs.writeFile(WORKER_HEARTBEAT_FILE, String(Date.now())).catch(() => {});
       } catch (err) {
         this.app.logger.error({ err }, 'maintenance failed');
       }

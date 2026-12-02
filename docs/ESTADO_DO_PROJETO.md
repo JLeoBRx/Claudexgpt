@@ -16,8 +16,8 @@
 | 8 — Fallback | ✅ Concluída | Cenários com motor/worker/PostgreSQL reais + provedor simulado | Ver seção Fases 6–9 |
 | 9 — Pesquisa | ✅ Concluída | Cenários com motor/worker/PostgreSQL reais + provedor simulado | Ver seção Fases 6–9 |
 | 10 — Interface | ✅ Concluída | Typecheck + build + verificação visual (Playwright, claro/escuro) no modo demonstração | `aicc demo` (SIMULADO) |
-| 11 — Segurança e testes | ⏳ | — | — |
-| 12 — Documentação e implantação | ⏳ | — | — |
+| 11 — Segurança e testes | ✅ Concluída | 116 aprovados, 3 pulados (live), 0 falhas; 14 cenários obrigatórios | Ver `TESTES.md` e `SEGURANCA.md` |
+| 12 — Documentação e implantação | ✅ Concluída | Docker real: build, compose em produção, login, fila, health checks | Ver `OPERACAO.md` |
 
 ## Fase 1 — o que foi feito
 
@@ -78,10 +78,30 @@
 
 **Bugs encontrados pela verificação visual e corrigidos:** efeito React retornando valor (tela em branco nas conversas); arquivos estáticos novos não servidos (`wildcard`); resposta idêntica a pergunta diferente descartada como repetida (agora considera `in_reply_to`, com teste de regressão).
 
+## Fases 11–12 — o que foi feito
+
+- Os **14 testes obrigatórios** implementados e aprovados, com distinção explícita simulado × real (`TESTES.md`).
+- Testes reais de custo zero contra a OpenAI API e o binário oficial do Codex; testes *live* com geração real prontos (`test/live/providers-live.test.ts`), dependentes de credenciais.
+- `Dockerfile` multi-estágio (não-root, tini, health check), `docker-compose.yml` (PostgreSQL com pgvector, API e worker separados, porta só em localhost, `cap_drop: ALL`, `no-new-privileges`, health check do worker por heartbeat), `.env.example` documentado.
+- Implantação **testada de verdade** com Docker nesta sessão: imagem construída, pilha em `NODE_ENV=production`, login, criação e processamento de tarefa, painel servido, três contêineres saudáveis.
+- Documentação: `README.md`, `OPERACAO.md`, `TESTES.md`, `SEGURANCA.md`, ADR-0001…0012.
+
+**Bugs encontrados na implantação real e corrigidos:** hash de senha com `$` corrompido pela interpolação do Docker Compose (formato trocado para `:`, compatível com o antigo); health check HTTP inadequado para o worker.
+
 ## Pendências abertas
 
-| ID | Pendência | Depende de |
-|---|---|---|
-| P1 | Credenciais do usuário para testes live (`ANTHROPIC_API_KEY` ou login Claude feito pelo usuário; `OPENAI_API_KEY`; `CODEX_API_KEY` ou `codex login`) | Usuário |
-| P2 | Decidir se o modo `claude_login` (assinatura Max) será usado, ciente da política da Anthropic | Usuário |
-| P3 | Daemon Docker indisponível nesta sessão | Ambiente |
+| ID | Pendência | Depende de | Como resolver |
+|---|---|---|---|
+| P1 | Executar os testes *live* (geração real) com Claude, OpenAI e Codex | Usuário (credenciais) | Configurar chaves/logins e rodar `AICC_LIVE_TESTS=1 npx vitest run test/live` |
+| P2 | Decidir o uso do modo `claude_login` (assinatura Max) | Usuário | Ler a política citada em `02-pesquisa-integracoes.md` §1.2; padrão recomendado: chave de API |
+| P3 | Codex sem ferramentas de coordenação durante a execução (usa contexto + saída estruturada) | Evolução | Expor as ferramentas via servidor MCP stdio com token por tarefa |
+| P4 | Busca vetorial (pgvector) | Evolução | Migração opcional + `EmbeddingProvider` (ADR-0010) |
+| P5 | Sandbox de SO por tarefa para comandos do Claude (hoje: política por padrões + contêiner do worker) | Evolução | Sandbox nativa do Claude Code ou contêiner efêmero por tarefa (`SEGURANCA.md`) |
+| P6 | Preços dos modelos não são pré-cadastrados (não inventamos valores) | Usuário | Cadastrar em Configurações → Preços para estimar custos da OpenAI/Codex por chave |
+| P7 | Limitação de tentativas de login é por processo da API | Evolução | Mover para o banco se houver várias instâncias de API |
+
+## Como continuar
+
+1. Configure as credenciais (`OPERACAO.md` §2) e execute os testes *live* (P1).
+2. Rode `node server/dist/cli.js doctor` para conferir credenciais sem exibir valores.
+3. Crie a primeira tarefa no painel e acompanhe roteamento, checkpoints e conversas.

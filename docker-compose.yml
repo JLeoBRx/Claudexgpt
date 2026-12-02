@@ -1,0 +1,62 @@
+name: ai-command-center
+
+x-app: &app
+  build: .
+  image: ai-command-center:local
+  env_file:
+    - path: .env
+      required: true
+  environment:
+    DATABASE_URL: postgres://aicc:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@postgres:5432/aicc
+    AICC_DATA_DIR: /data
+  depends_on:
+    postgres:
+      condition: service_healthy
+  volumes:
+    # workspaces dos projetos, HOMEs isolados dos agentes (login do Claude Code / CODEX_HOME)
+    - aicc-data:/data
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: aicc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: aicc
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aicc -d aicc"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  api:
+    <<: *app
+    command: ["api"]
+    ports:
+      # Exposto apenas em localhost por padrão; use um proxy reverso com TLS para acesso remoto.
+      - "127.0.0.1:${AICC_PORT:-8787}:8787"
+
+  worker:
+    <<: *app
+    command: ["worker"]
+    # The worker serves no HTTP: healthy = maintenance loop wrote its heartbeat in the last 60 s.
+    healthcheck:
+      test: ["CMD", "node", "-e", "const t=+require('fs').readFileSync('/tmp/aicc-worker.heartbeat','utf8');process.exit(Date.now()-t<60000?0:1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+volumes:
+  pgdata:
+  aicc-data:

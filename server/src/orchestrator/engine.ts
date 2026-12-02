@@ -136,6 +136,12 @@ export class Engine implements TaskExecutor {
       if (ref.kind === 'task') {
         const t = await this.app.repos.tasks.get(ref.id);
         if (t && !TERMINAL.includes(t.status)) return;
+        // A finished review of this task is resolved by its verdict, never by a plain wake-up
+        // (the maintenance sweep and onTerminal may race; transitions are conditional, so the first wins).
+        if (t && t.kind === 'review' && t.reviewOfTaskId === waiter.id) {
+          await this.applyReviewVerdict(t);
+          return;
+        }
       }
     }
     const u = await this.app.repos.tasks.transition(waiter.id, ['waiting'], 'queued', { waitingOn: [], iteration: waiter.iteration + 1, availableAt: this.app.clock.now() });
