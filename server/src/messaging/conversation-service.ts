@@ -70,7 +70,8 @@ export class ConversationService {
     const content = this.app.redactor.redactString(input.content).slice(0, 20_000);
     const recent = await this.app.repos.conversations.messages(conv.id, 1000);
     const lastFromSender = [...recent].reverse().find((m) => m.fromAgentId === input.fromAgentId);
-    if (lastFromSender && lastFromSender.content === content && lastFromSender.toAgentId === (input.toAgentId ?? null)) {
+    // A repeat is the same text to the same recipient answering the same message (answers to different questions are not repeats).
+    if (lastFromSender && lastFromSender.content === content && lastFromSender.toAgentId === (input.toAgentId ?? null) && lastFromSender.inReplyTo === (input.inReplyTo ?? null)) {
       return { message: null, replyTask: null, limited: 'mensagem repetida ignorada' };
     }
 

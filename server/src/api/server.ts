@@ -72,7 +72,7 @@ export async function buildServer(app: App, runtime: Runtime | null = null): Pro
   // Admin panel (built web app), SPA fallback.
   const webDist = resolveWebDist(app);
   if (webDist) {
-    await server.register(fastifyStatic, { root: webDist, prefix: '/', wildcard: false });
+    await server.register(fastifyStatic, { root: webDist, prefix: '/', wildcard: true, index: ['index.html'] });
     server.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api') || req.url.startsWith('/ws')) return reply.code(404).send({ error: 'not_found', message: 'Rota inexistente.' });
       return reply.type('text/html').sendFile('index.html');

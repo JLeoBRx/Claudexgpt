@@ -32,7 +32,8 @@ uso: aicc <comando>
   migrate        aplica migrações pendentes
   seed           insere provedores/agentes/configurações padrão
   doctor         verifica configuração, banco e credenciais (sem exibir valores)
-  hash-password  lê uma senha do stdin e imprime o hash para AICC_ADMIN_PASSWORD_HASH`;
+  hash-password  lê uma senha do stdin e imprime o hash para AICC_ADMIN_PASSWORD_HASH
+  demo           MODO DEMONSTRAÇÃO: agentes ligados ao provedor SIMULADO (use um banco separado)`;
 
 async function main(): Promise<void> {
   const cmd = process.argv[2] ?? 'help';
@@ -105,6 +106,18 @@ async function main(): Promise<void> {
         await runtime.worker.start();
         shutdownHooks.push(() => runtime.worker.stop());
       }
+      return;
+    }
+    case 'demo': {
+      const { setupDemo, seedDemoTasks } = await import('./demo.js');
+      await app.bus.startListening();
+      const { runtime } = await setupDemo(app);
+      const server = await buildServer(app, runtime);
+      await server.listen({ host: config.env.AICC_HOST, port: config.env.AICC_PORT });
+      await runtime.worker.start();
+      await seedDemoTasks(app);
+      shutdownHooks.push(() => server.close(), () => runtime.worker.stop());
+      console.log(`MODO DEMONSTRAÇÃO (provedores SIMULADOS — não são modelos reais) em http://${config.env.AICC_HOST}:${config.env.AICC_PORT}`);
       return;
     }
     case 'worker': {

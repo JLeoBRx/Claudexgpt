@@ -117,6 +117,24 @@ describe('Testes 3 e 4 — Claude envia mensagem ao ChatGPT e ChatGPT responde',
   });
 });
 
+describe('Regressão — respostas idênticas a perguntas diferentes não são "repetidas"', () => {
+  it('armazena as duas respostas e só descarta a repetição exata (mesmo destinatário e mesma pergunta)', async () => {
+    s = await createScenario({ startWorker: false });
+    const task = await s.app.tasks.create({ title: 'Duas perguntas', description: 'x', type: 'analysis' });
+    const conversation = (await s.app.repos.conversations.get(task.conversationId!))!;
+    const c = s.runtime.conversations;
+    const q1 = await c.post({ conversation, task, fromAgentId: 'claude', toAgentId: 'chatgpt', kind: 'question', content: 'Pergunta A?' });
+    const q2 = await c.post({ conversation, task, fromAgentId: 'claude', toAgentId: 'chatgpt', kind: 'question', content: 'Pergunta B?' });
+    const a1 = await c.post({ conversation, task, fromAgentId: 'chatgpt', toAgentId: 'claude', kind: 'answer', content: 'Sim.', inReplyTo: q1.message!.id });
+    const a2 = await c.post({ conversation, task, fromAgentId: 'chatgpt', toAgentId: 'claude', kind: 'answer', content: 'Sim.', inReplyTo: q2.message!.id });
+    const dup = await c.post({ conversation, task, fromAgentId: 'chatgpt', toAgentId: 'claude', kind: 'answer', content: 'Sim.', inReplyTo: q2.message!.id });
+    expect(a1.message).not.toBeNull();
+    expect(a2.message).not.toBeNull();
+    expect(dup.message).toBeNull();
+    expect(dup.limited).toBe('mensagem repetida ignorada');
+  });
+});
+
 describe('Teste 5 — Compartilhamento de arquivos', () => {
   it('Claude escreve um arquivo; ChatGPT o lê pelo workspace compartilhado; segredos ficam protegidos', async () => {
     s = await createScenario();

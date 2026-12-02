@@ -15,7 +15,7 @@
 | 7 — Memória | ✅ Concluída | Cenários com motor/worker/PostgreSQL reais + provedor simulado | Ver seção Fases 6–9 |
 | 8 — Fallback | ✅ Concluída | Cenários com motor/worker/PostgreSQL reais + provedor simulado | Ver seção Fases 6–9 |
 | 9 — Pesquisa | ✅ Concluída | Cenários com motor/worker/PostgreSQL reais + provedor simulado | Ver seção Fases 6–9 |
-| 10 — Interface | ⏳ | — | — |
+| 10 — Interface | ✅ Concluída | Typecheck + build + verificação visual (Playwright, claro/escuro) no modo demonstração | `aicc demo` (SIMULADO) |
 | 11 — Segurança e testes | ⏳ | — | — |
 | 12 — Documentação e implantação | ⏳ | — | — |
 
@@ -68,6 +68,15 @@
 - **API**: conversas (e mensagens do usuário para agentes), memória, pesquisas, aprovações, monitor de provedores (erros, limites, uso), dashboard, arquivos do workspace, checkpoints, handoffs, preços.
 
 **Decisões:** ADR-0012. **Correções encontradas pelos testes:** limite de tentativas contava continuações; cadeia de fallback ignorada pelo roteador; retry voltava antes do cooldown; `node script` permitido em tarefa somente leitura.
+
+## Fase 10 — o que foi feito
+
+- Painel React (Vite, TanStack Query, React Router, lucide): **Dashboard** (estado de cada agente, agente trabalhando, KPIs, execuções, atividade ao vivo, histórico, transferências), **Tarefas** (criar com tipo/projeto/agente/prioridade/critérios/orçamento/decomposição/revisão; filtros; detalhe com linha do tempo, tentativas, roteamento explicado, checkpoints, transferências, subtarefas, mensagens; cancelar/re-tentar/transferir), **Conversas** (threads com identidade por agente e envio de mensagens a agentes), **Provedores** (saúde, autenticação, limites reportados em medidores, consumo diário, erros, verificação sem custo), **Memória** (memória do projeto, busca unificada, pesquisas com fontes e confiabilidade), **Aprovações**, **Configurações** (agentes/permissões/limites, coordenação, cadeias de fallback, preferências por tipo, limites anti-loop, circuit breaker, orçamento, provedores por nome de variável, preços), **Auditoria**.
+- Tempo real por WebSocket (invalidação de cache por tipo de evento).
+- Paleta validada com o validador da skill de visualização (3 cores de agente passam *all-pairs* em claro e escuro); status sempre com ícone + rótulo; tema claro/escuro.
+- **Modo demonstração** (`aicc demo`): agentes ligados a provedores SIMULADOS rotulados, reproduzindo diálogo, limite de uso → transferência, revisão e aprovação. Recusado em produção.
+
+**Bugs encontrados pela verificação visual e corrigidos:** efeito React retornando valor (tela em branco nas conversas); arquivos estáticos novos não servidos (`wildcard`); resposta idêntica a pergunta diferente descartada como repetida (agora considera `in_reply_to`, com teste de regressão).
 
 ## Pendências abertas
 

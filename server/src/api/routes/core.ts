@@ -12,7 +12,7 @@ const TextIdParam = z.object({ id: z.string().min(1).max(64) });
 export function providerView(app: App, p: Provider): Record<string, unknown> {
   // Never expose secret values; only whether the referenced credential is configured.
   const authMode =
-    p.kind === 'claude_code' ? app.config.env.CLAUDE_AUTH_MODE : p.kind === 'codex_cli' ? app.config.env.CODEX_AUTH_MODE : 'api_key';
+    p.kind === 'simulated' ? 'não se aplica' : p.kind === 'claude_code' ? app.config.env.CLAUDE_AUTH_MODE : p.kind === 'codex_cli' ? app.config.env.CODEX_AUTH_MODE : 'api_key';
   const usesStoredLogin = authMode === 'claude_login' || authMode === 'chatgpt_login';
   return {
     ...p,
