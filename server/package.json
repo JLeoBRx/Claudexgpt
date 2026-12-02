@@ -1,0 +1,41 @@
+{
+  "name": "@aicc/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "aicc": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "dev": "tsx watch src/cli.ts all",
+    "start": "node dist/cli.js all",
+    "migrate": "tsx src/cli.ts migrate",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:live": "AICC_LIVE_TESTS=1 vitest run test/live"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.334",
+    "@anthropic-ai/sdk": "^0.93.0",
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/static": "^11.0.0",
+    "@fastify/websocket": "^11.3.8",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@openai/codex-sdk": "0.173.0",
+    "fastify": "^5.12.8",
+    "openai": "^7.68.0",
+    "pg": "^8.23.1",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
+    "pino-pretty": "^13.2.0",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

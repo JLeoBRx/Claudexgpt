@@ -1,0 +1,21 @@
+{
+  "name": "ai-command-center",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sistema multiagente (Claude Code, OpenAI API, Codex CLI) com fila persistente, memória compartilhada e fallback automático",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "build": "npm run build -w server && npm run build -w web",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
+    "test": "npm test -w server",
+    "dev:db": "bash scripts/dev-db.sh start",
+    "migrate": "npm run migrate -w server",
+    "start": "npm start -w server"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}
