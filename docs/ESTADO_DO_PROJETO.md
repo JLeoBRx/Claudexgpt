@@ -8,9 +8,9 @@
 |---|---|---|---|
 | 1 — Arquitetura e planejamento | ✅ Concluída | Sondas reais de custo zero (Codex sem credencial → 401; OpenAI chave inválida → 401) | Ver docs 01–05 e ADR-0001…0010 |
 | 2 — Backend e banco | ✅ Concluída | 43/43 (unitários + integração com PostgreSQL real) | Fila persistente, API, auth, migrações |
-| 3 — Claude Code | ⏳ | — | — |
-| 4 — OpenAI | ⏳ | — | — |
-| 5 — Codex | ⏳ | — | — |
+| 3 — Claude Code | ✅ Concluída | Contrato com stream real capturado + fiação do SDK com `query` injetada | Live pendente de credencial (P1) |
+| 4 — OpenAI | ✅ Concluída | Contrato (fetch injetado) + **real custo zero** (401 da API real) | Live com geração pendente de credencial (P1) |
+| 5 — Codex | ✅ Concluída | Contrato (JSONL real) + Codex SDK real com binário falso + **real custo zero** (binário oficial sem login) | Live com geração pendente de credencial (P1) |
 | 6 — Comunicação | ⏳ | — | — |
 | 7 — Memória | ⏳ | — | — |
 | 8 — Fallback | ⏳ | — | — |
@@ -45,6 +45,16 @@
 **Decisões:** ADR-0011 (autenticação do painel).
 
 **Pendência temporária:** `src/runtime.ts` (ligação do motor do orquestrador ao worker) é concluído na Fase 8; até lá `aicc worker` informa que o motor não está disponível.
+
+## Fases 3–5 — o que foi feito
+
+- **Interface padronizada** `ProviderAdapter` (`run`, `checkHealth`, `capabilities`) e `ProviderRegistry`; eventos normalizados (`session`, `text`, `tool_use`, `command`, `file_change`, `todo`, `web_search`, `rate_limit`, `retry`, `policy_denied`, `error`).
+- **Protocolo comum** `AgentTurnOutput` (JSON Schema estrito aceito pelos três provedores + parser tolerante).
+- **Classificador central** (`providers/errors.ts`): evidência estruturada → HTTP → erro de sistema → texto; dicas de reset ("resets 3:45pm", "try again in 2h 10m", ISO, cabeçalhos `1s`/`6m0s`).
+- **Claude Code** (`providers/claude-code`): Agent SDK oficial; *streaming input* mantido aberto para hooks/MCP; hook `PreToolUse` aplica a política em toda chamada; `settingSources: []`; `permissionMode: 'default'`; ferramentas de rede desabilitadas sem permissão; HOME isolado; chave repassada só no modo `api_key`; `rate_limit_event`/`assistant.error`/`api_error_status` → categorias; `error_max_turns` = progresso parcial; `error_max_budget_usd` = nosso limite; health check sem custo (`claude auth status --json` no modo login).
+- **OpenAI** (`providers/openai`): Responses API, Structured Outputs estrito, *function tools* sob a política, `web_search` com **fontes verificadas** (`url_citation` + `action.sources`) separadas das fontes alegadas pelo modelo, cabeçalhos `x-ratelimit-*`, `maxRetries: 0`, health check gratuito (`GET /v1/models`).
+- **Codex** (`providers/codex`): Codex SDK oficial; `env` mínimo explícito; `CODEX_HOME` dedicado; `read-only` para revisão e `workspace-write` sem rede para implementação; `approval_policy="never"`; `shell_environment_policy.inherit=core`; **aborto antecipado** em erros fatais (auth/limite de uso/cota); health check `codex login status`.
+- **Simulado** (`providers/simulated`): roteiros determinísticos; falhas expressas nos formatos reais e processadas pelos parsers reais.
 
 ## Pendências abertas
 
